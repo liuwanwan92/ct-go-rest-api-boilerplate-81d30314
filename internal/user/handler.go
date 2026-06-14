@@ -284,6 +284,10 @@ func (h *Handler) RefreshToken(c *gin.Context) {
 			_ = c.Error(apiErrors.Unauthorized("Token has been revoked"))
 			return
 		}
+		if errors.Is(err, auth.ErrAccountDisabled) {
+			_ = c.Error(apiErrors.Unauthorized("Account has been disabled"))
+			return
+		}
 		_ = c.Error(apiErrors.InternalServerError(err))
 		return
 	}

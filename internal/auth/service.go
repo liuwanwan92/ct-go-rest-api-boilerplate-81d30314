@@ -25,6 +25,8 @@ var (
 	ErrTokenReuse = errors.New("token reuse detected")
 	// ErrTokenRevoked is returned when a refresh token has been revoked
 	ErrTokenRevoked = errors.New("token has been revoked")
+	// ErrAccountDisabled is returned when the user account has been disabled
+	ErrAccountDisabled = errors.New("account disabled")
 )
 
 // TokenPair represents an access and refresh token pair
@@ -295,13 +297,18 @@ func (s *service) RefreshAccessToken(ctx context.Context, refreshToken string) (
 	}
 
 	type userModel struct {
-		ID    uint
-		Email string
-		Name  string
+		ID       uint
+		Email    string
+		Name     string
+		IsActive bool
 	}
 	var user userModel
-	if err := s.db.WithContext(ctx).Table("users").Select("id, email, name").Where("id = ?", storedToken.UserID).First(&user).Error; err != nil {
+	if err := s.db.WithContext(ctx).Table("users").Select("id, email, name, is_active").Where("id = ?", storedToken.UserID).First(&user).Error; err != nil {
 		return nil, fmt.Errorf("failed to fetch user for token claims: %w", err)
+	}
+
+	if !user.IsActive {
+		return nil, ErrAccountDisabled
 	}
 
 	accessToken, err := s.GenerateToken(storedToken.UserID, user.Email, user.Name)

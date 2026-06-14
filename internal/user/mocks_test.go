@@ -135,3 +135,8 @@ func (m *MockRepository) Transaction(ctx context.Context, fn func(context.Contex
 	// Execute the transaction function directly for testing
 	return fn(ctx)
 }
+
+func (m *MockRepository) SetActiveStatus(ctx context.Context, userID uint, active bool) error {
+	args := m.Called(ctx, userID, active)
+	return args.Error(0)
+}

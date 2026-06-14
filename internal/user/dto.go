@@ -24,6 +24,7 @@ type UserResponse struct {
 	ID        uint     `json:"id"`
 	Name      string   `json:"name"`
 	Email     string   `json:"email"`
+	IsActive  bool     `json:"is_active"`
 	Roles     []string `json:"roles"`
 	CreatedAt string   `json:"created_at"`
 	UpdatedAt string   `json:"updated_at"`
@@ -59,6 +60,7 @@ func ToUserResponse(user *User) UserResponse {
 		ID:        user.ID,
 		Name:      user.Name,
 		Email:     user.Email,
+		IsActive:  user.IsActive,
 		Roles:     user.GetRoleNames(),
 		CreatedAt: user.CreatedAt.Format("2006-01-02T15:04:05Z"),
 		UpdatedAt: user.UpdatedAt.Format("2006-01-02T15:04:05Z"),

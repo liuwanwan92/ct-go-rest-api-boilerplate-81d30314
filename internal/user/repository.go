@@ -25,6 +25,7 @@ type Repository interface {
 	FindRoleByName(ctx context.Context, name string) (*Role, error)
 	GetUserRoles(ctx context.Context, userID uint) ([]Role, error)
 	Transaction(ctx context.Context, fn func(context.Context) error) error
+	SetActiveStatus(ctx context.Context, userID uint, active bool) error
 }
 
 type repository struct {
@@ -82,7 +83,7 @@ func (r *repository) FindByID(ctx context.Context, id uint) (*User, error) {
 // Update updates a user in the database
 func (r *repository) Update(ctx context.Context, user *User) error {
 	// WHY: Save() syncs associations, potentially clearing roles
-	result := r.getDB(ctx).WithContext(ctx).Select("name", "email", "password_hash", "updated_at").Save(user)
+	result := r.getDB(ctx).WithContext(ctx).Select("name", "email", "password_hash", "is_active", "updated_at").Save(user)
 	if result.Error != nil {
 		return result.Error
 	}
@@ -223,4 +224,19 @@ func (r *repository) Transaction(ctx context.Context, fn func(context.Context) e
 		txCtx := context.WithValue(ctx, txKey{}, tx)
 		return fn(txCtx)
 	})
+}
+
+// SetActiveStatus enables or disables a user account
+func (r *repository) SetActiveStatus(ctx context.Context, userID uint, active bool) error {
+	result := r.getDB(ctx).WithContext(ctx).
+		Model(&User{}).
+		Where("id = ?", userID).
+		Update("is_active", active)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

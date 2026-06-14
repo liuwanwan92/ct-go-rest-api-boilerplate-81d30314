@@ -251,3 +251,73 @@ func TestGetUserIDFromContext(t *testing.T) {
 		assert.Equal(t, uint(0), userID)
 	})
 }
+
+func TestAuthMiddleware_DiagnosticHeaders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name               string
+		authHeader         string
+		setupMock          func(*MockAuthService)
+		expectedStatus     int
+		expectedAuthReason string
+	}{
+		{
+			name:               "missing header sets missing_header reason",
+			authHeader:         "",
+			setupMock:          func(m *MockAuthService) {},
+			expectedStatus:     http.StatusUnauthorized,
+			expectedAuthReason: "missing_header",
+		},
+		{
+			name:               "invalid format sets invalid_header_format reason",
+			authHeader:         "Basic dGVzdDp0ZXN0",
+			setupMock:          func(m *MockAuthService) {},
+			expectedStatus:     http.StatusUnauthorized,
+			expectedAuthReason: "invalid_header_format",
+		},
+		{
+			name:       "invalid token sets invalid_token reason",
+			authHeader: "Bearer bad-token",
+			setupMock: func(m *MockAuthService) {
+				m.On("ValidateToken", "bad-token").Return(nil, ErrInvalidToken)
+			},
+			expectedStatus:     http.StatusUnauthorized,
+			expectedAuthReason: "invalid_token",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockService := &MockAuthService{}
+			tt.setupMock(mockService)
+
+			r := gin.New()
+			// Simulate Logger middleware setting request_id
+			r.Use(func(c *gin.Context) {
+				c.Set("request_id", "test-req-id-123")
+				c.Next()
+			})
+			r.Use(AuthMiddleware(mockService))
+			r.GET("/api/protected", func(c *gin.Context) {
+				c.JSON(http.StatusOK, gin.H{"message": "success"})
+			})
+
+			req, _ := http.NewRequest("GET", "/api/protected", nil)
+			if tt.authHeader != "" {
+				req.Header.Set(AuthorizationHeader, tt.authHeader)
+			}
+
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+
+			assert.Equal(t, tt.expectedStatus, w.Code)
+			assert.Equal(t, tt.expectedAuthReason, w.Header().Get("X-Auth-Reason"),
+				"X-Auth-Reason header should indicate failure reason")
+			assert.Equal(t, "test-req-id-123", w.Header().Get("X-Request-ID"),
+				"X-Request-ID header should propagate request_id from Logger middleware")
+
+			mockService.AssertExpectations(t)
+		})
+	}
+}

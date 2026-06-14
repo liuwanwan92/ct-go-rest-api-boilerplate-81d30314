@@ -12,6 +12,7 @@ type User struct {
 	Name         string         `gorm:"not null" json:"name"`
 	Email        string         `gorm:"uniqueIndex;not null" json:"email"`
 	PasswordHash string         `gorm:"not null" json:"-"`
+	IsActive     bool           `gorm:"default:true;not null" json:"is_active"`
 	Roles        []Role         `gorm:"many2many:user_roles;" json:"-"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
