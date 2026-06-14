@@ -419,8 +419,7 @@ func TestService_RefreshAccessToken_UserNotFound(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = svc.RefreshAccessToken(ctx, pair.RefreshToken)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "failed to fetch user for token claims")
+	assert.ErrorIs(t, err, ErrInvalidToken)
 }
 
 func TestService_GenerateTokenPair_DatabaseError(t *testing.T) {

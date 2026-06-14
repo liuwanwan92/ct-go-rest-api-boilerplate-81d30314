@@ -291,6 +291,10 @@ func (s *service) RefreshAccessToken(ctx context.Context, refreshToken string) (
 	}
 
 	if err := s.refreshTokenRepo.MarkAsUsed(ctx, storedToken.ID); err != nil {
+		if errors.Is(err, ErrTokenAlreadyUsed) {
+			_ = s.refreshTokenRepo.RevokeTokenFamily(ctx, storedToken.TokenFamily)
+			return nil, ErrTokenReuse
+		}
 		return nil, fmt.Errorf("failed to mark token as used: %w", err)
 	}
 
@@ -300,7 +304,11 @@ func (s *service) RefreshAccessToken(ctx context.Context, refreshToken string) (
 		Name  string
 	}
 	var user userModel
-	if err := s.db.WithContext(ctx).Table("users").Select("id, email, name").Where("id = ?", storedToken.UserID).First(&user).Error; err != nil {
+	if err := s.db.WithContext(ctx).Table("users").Select("id, email, name").
+		Where("id = ? AND deleted_at IS NULL", storedToken.UserID).First(&user).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, ErrInvalidToken
+		}
 		return nil, fmt.Errorf("failed to fetch user for token claims: %w", err)
 	}
 

@@ -7,6 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+
+	"github.com/vahiiiid/go-rest-api-boilerplate/internal/auth"
 )
 
 // LoggerConfig defines the configuration for the logger middleware
@@ -102,7 +104,7 @@ func Logger(config *LoggerConfig) gin.HandlerFunc {
 		}
 
 		// Log structured data
-		logger.Log(c.Request.Context(), level, "HTTP Request",
+		attrs := []any{
 			slog.String("request_id", requestID),
 			slog.String("method", c.Request.Method),
 			slog.String("path", path),
@@ -112,7 +114,16 @@ func Logger(config *LoggerConfig) gin.HandlerFunc {
 			slog.String("client_ip", c.ClientIP()),
 			slog.String("user_agent", c.Request.UserAgent()),
 			slog.Int("response_size", c.Writer.Size()),
-		)
+		}
+		if claims, ok := c.Get(auth.KeyUser); ok {
+			if userClaims, ok := claims.(*auth.Claims); ok {
+				attrs = append(attrs,
+					slog.Uint64("user_id", uint64(userClaims.UserID)),
+					slog.String("user_email", userClaims.Email),
+				)
+			}
+		}
+		logger.Log(c.Request.Context(), level, "HTTP Request", attrs...)
 
 		// Log error if present
 		if len(c.Errors) > 0 {

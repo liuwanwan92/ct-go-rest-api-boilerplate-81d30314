@@ -13,6 +13,7 @@ import (
 
 var (
 	ErrTokenDoesNotBelongToUser = errors.New("token does not belong to user")
+	ErrTokenAlreadyUsed         = errors.New("token already used")
 )
 
 // RefreshToken represents a refresh token in the database
@@ -109,7 +110,7 @@ func (r *refreshTokenRepository) MarkAsUsed(ctx context.Context, id uuid.UUID) e
 	}
 
 	if result.RowsAffected == 0 {
-		return errors.New("token already used or not found")
+		return ErrTokenAlreadyUsed
 	}
 
 	return nil
